@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Welcome</title>
+    <link rel="stylesheet" href="/welcome.css">
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const username = localStorage.getItem("username");
+            if (!username) window.location.href = "/";
+
+            document.getElementById("welcomeUser").innerText = `🎉 Welcome, ${username}!`;
+
+            document.getElementById("logoutBtn").addEventListener("click", () => {
+                localStorage.clear();
+                window.location.href = "/";
+            });
+        });
+    </script>
+</head>
+<body>
+    <div class="welcome-container fade-in">
+        <div class="spinner"></div>
+        <h2 id="welcomeUser"></h2>
+        <p>You have successfully logged in to the microservices app.</p>
+        <button id="logoutBtn">Logout</button>
+    </div>
+</body>
+</html>

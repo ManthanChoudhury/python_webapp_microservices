@@ -1,0 +1,110 @@
+version: "3.8"
+
+services:
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: user
+      RABBITMQ_DEFAULT_PASS: password
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend
+
+  postgres:
+    image: postgres:13
+    container_name: postgres
+    environment:
+      POSTGRES_DB: users
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "admin"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - backend
+
+  redis:
+    image: redis:7
+    container_name: redis
+    networks:
+      - backend
+
+  auth-service:
+    build: ./auth_service
+    container_name: auth-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: users
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+      JWT_SECRET: mysecret
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: user
+      RABBITMQ_PASSWORD: password
+      RABBITMQ_QUEUE: login_queue
+    ports:
+      - "5000:5000"
+    networks:
+      - backend
+
+  db:
+    build: ./db
+    container_name: db
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: user
+      RABBITMQ_PASSWORD: password
+      RABBITMQ_QUEUE: login_queue
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: users
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+      REDIS_HOST: redis
+    ports:
+      - "5001:5000"
+    networks:
+      - backend
+
+  web-ui:
+    build: ./web_ui
+    container_name: static-web-ui
+    depends_on:
+      - auth-service
+    ports:
+      - "8080:80"
+    volumes:
+      - ./web_ui/static:/data
+    environment:
+      STATIC_DIR: /data
+      AUTH_BACKEND_URL: http://auth-service:5000
+    networks:
+      - backend
+
+networks:
+  backend:
+    driver: bridge
